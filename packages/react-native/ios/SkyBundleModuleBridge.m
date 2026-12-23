@@ -23,6 +23,17 @@ RCT_EXTERN_METHOD(verifyAndDownloadBundle:(NSString *)url
                   resolver:(RCTPromiseResolveBlock)resolve
                   rejecter:(RCTPromiseRejectBlock)reject)
 
+RCT_EXTERN_METHOD(verifyAndApplyUpdate:(NSString *)fullUrl
+                  fullSha256:(NSString *)fullSha256
+                  patchUrl:(NSString *)patchUrl
+                  patchSha256:(NSString *)patchSha256
+                  updateId:(NSString *)updateId
+                  nativeFingerprint:(NSString *)nativeFingerprint
+                  canonicalPayload:(NSString *)canonicalPayload
+                  signature:(NSString *)signature
+                  resolver:(RCTPromiseResolveBlock)resolve
+                  rejecter:(RCTPromiseRejectBlock)reject)
+
 RCT_EXTERN_METHOD(clearUpdates:(RCTPromiseResolveBlock)resolve
                   rejecter:(RCTPromiseRejectBlock)reject)
 

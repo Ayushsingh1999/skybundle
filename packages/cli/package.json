@@ -1,6 +1,6 @@
 {
   "name": "skybundle",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "CLI for SkyBundle — safe, self-hosted OTA updates for React Native",
   "license": "MIT",
   "type": "module",
@@ -15,9 +15,7 @@
   },
   "dependencies": {
     "@skybundle/core": "workspace:*",
-    "@skybundle/fingerprint": "workspace:*"
-  },
-  "devDependencies": {
+    "@skybundle/fingerprint": "workspace:*",
     "@skybundle/server-core": "workspace:*"
   },
   "scripts": {

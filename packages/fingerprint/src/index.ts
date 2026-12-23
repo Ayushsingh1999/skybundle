@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { sha256, type Platform } from '@skybundle/core';
@@ -49,6 +50,28 @@ export function computeNativeFingerprint(
         file: relPath,
         hash: sha256(content),
       });
+    }
+  }
+
+  // Best-effort autolinked native module list via `react-native config`
+  if (existsSync(join(projectRoot, 'package.json'))) {
+    try {
+      const raw = execFileSync('npx', ['--no-install', 'react-native', 'config'], {
+        cwd: projectRoot,
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'ignore'],
+        timeout: 5000,
+      });
+      const parsed = JSON.parse(raw) as { dependencies?: Record<string, unknown> };
+      if (parsed.dependencies) {
+        const depKeys = Object.keys(parsed.dependencies).sort();
+        sources.push({
+          file: 'react-native-config:dependencies',
+          hash: sha256(JSON.stringify(depKeys)),
+        });
+      }
+    } catch {
+      // Not an RN project or CLI unavailable; lockfile hashes still apply
     }
   }
 

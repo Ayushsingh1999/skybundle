@@ -65,6 +65,32 @@ final class SkyBundleModule: NSObject {
     }
   }
 
+  @objc func verifyAndApplyUpdate(
+    _ fullUrl: String,
+    fullSha256: String,
+    patchUrl: String,
+    patchSha256: String,
+    updateId: String,
+    nativeFingerprint: String,
+    canonicalPayload: String,
+    signature: String,
+    resolver resolve: @escaping (Any?) -> Void,
+    rejecter reject: @escaping (String, String, Error?) -> Void
+  ) {
+    SkyBundleBootLoader.shared.verifyAndApplyUpdate(
+      fullUrl: fullUrl,
+      fullSha256: fullSha256,
+      patchUrl: patchUrl,
+      patchSha256: patchSha256,
+      updateId: updateId,
+      nativeFingerprint: nativeFingerprint,
+      canonicalPayload: canonicalPayload,
+      signature: signature
+    ) { ok in
+      resolve(ok)
+    }
+  }
+
   @objc func clearUpdates(
     _ resolve: @escaping (Any?) -> Void,
     rejecter reject: @escaping (String, String, Error?) -> Void

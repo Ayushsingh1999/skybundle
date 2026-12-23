@@ -1,6 +1,6 @@
 {
   "name": "@skybundle/react-native",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "React Native SDK for SkyBundle OTA updates",
   "license": "MIT",
   "type": "module",

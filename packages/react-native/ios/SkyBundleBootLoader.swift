@@ -131,6 +131,172 @@ public final class SkyBundleBootLoader: NSObject {
     task.resume()
   }
 
+  private func readUInt32BE(_ data: Data, at offset: Int) -> Int {
+    let b0 = Int(data[offset]) << 24
+    let b1 = Int(data[offset + 1]) << 16
+    let b2 = Int(data[offset + 2]) << 8
+    let b3 = Int(data[offset + 3])
+    return b0 | b1 | b2 | b3
+  }
+
+  public func applySkyPatch(oldData: Data, compressedPatch: Data) -> Data? {
+    guard let patch = try? (compressedPatch as NSData).decompressed(using: .zlib) as Data else {
+      return nil
+    }
+    let magic = Data("SKYPATCH1".utf8)
+    guard patch.count >= magic.count + 4,
+          patch.prefix(magic.count) == magic else {
+      return nil
+    }
+    let targetLen = readUInt32BE(patch, at: magic.count)
+    var out = Data(capacity: targetLen)
+    var p = magic.count + 4
+
+    while p < patch.count {
+      let op = patch[p]
+      p += 1
+      if op == 0x01 {
+        guard p + 8 <= patch.count else { return nil }
+        let oldOffset = readUInt32BE(patch, at: p)
+        let len = readUInt32BE(patch, at: p + 4)
+        p += 8
+        guard oldOffset + len <= oldData.count else { return nil }
+        out.append(oldData[oldOffset..<(oldOffset + len)])
+      } else if op == 0x02 {
+        guard p + 4 <= patch.count else { return nil }
+        let len = readUInt32BE(patch, at: p)
+        p += 4
+        guard p + len <= patch.count else { return nil }
+        out.append(patch[p..<(p + len)])
+        p += len
+      } else {
+        return nil
+      }
+    }
+    return out.count == targetLen ? out : nil
+  }
+
+  private func downloadWithResume(
+    urlString: String,
+    destURL: URL,
+    completion: @escaping (Bool) -> Void
+  ) {
+    guard let url = URL(string: urlString) else {
+      completion(false)
+      return
+    }
+    var req = URLRequest(url: url)
+    let existingSize: Int64 = (try? fileManager.attributesOfItem(atPath: destURL.path)[.size] as? Int64) ?? 0
+    if existingSize > 0 {
+      req.setValue("bytes=\(existingSize)-", forHTTPHeaderField: "Range")
+    }
+    let task = URLSession.shared.dataTask(with: req) { [weak self] data, response, error in
+      guard let self = self,
+            error == nil,
+            let http = response as? HTTPURLResponse,
+            let data = data else {
+        completion(false)
+        return
+      }
+      if http.statusCode == 206, existingSize > 0,
+         let handle = try? FileHandle(forWritingTo: destURL) {
+        handle.seekToEndOfFile()
+        handle.write(data)
+        try? handle.close()
+        completion(true)
+      } else if (200...299).contains(http.statusCode) {
+        do {
+          try data.write(to: destURL, options: .atomic)
+          completion(true)
+        } catch {
+          completion(false)
+        }
+      } else {
+        completion(false)
+      }
+    }
+    task.resume()
+  }
+
+  public func verifyAndApplyUpdate(
+    fullUrl: String,
+    fullSha256: String,
+    patchUrl: String,
+    patchSha256: String,
+    updateId: String,
+    nativeFingerprint: String,
+    canonicalPayload: String,
+    signature: String,
+    completion: @escaping (Bool) -> Void
+  ) {
+    guard verifyEd25519Signature(payload: canonicalPayload, signature: signature) else {
+      completion(false)
+      return
+    }
+
+    let state = loadState()
+    let activeBundleURL: URL? = (state.activeSlot == "slot_a" || state.activeSlot == "slot_b")
+      ? slotDir(state.activeSlot).appendingPathComponent("main.jsbundle")
+      : nil
+
+    let fallbackFull = { [weak self] in
+      self?.verifyAndDownloadBundle(
+        urlString: fullUrl,
+        expectedSha256: fullSha256,
+        updateId: updateId,
+        nativeFingerprint: nativeFingerprint,
+        canonicalPayload: canonicalPayload,
+        signature: signature,
+        completion: completion
+      )
+    }
+
+    if !patchUrl.isEmpty,
+       let baseURL = activeBundleURL,
+       let baseData = try? Data(contentsOf: baseURL) {
+      let patchFile = fileManager.temporaryDirectory.appendingPathComponent("skybundle_\(updateId).patch")
+      downloadWithResume(urlString: patchUrl, destURL: patchFile) { [weak self] ok in
+        guard let self = self, ok,
+              let patchData = try? Data(contentsOf: patchFile) else {
+          try? self?.fileManager.removeItem(at: patchFile)
+          fallbackFull()
+          return
+        }
+        try? self.fileManager.removeItem(at: patchFile)
+
+        let patchDigest = SHA256.hash(data: patchData).map { String(format: "%02x", $0) }.joined()
+        guard patchDigest.lowercased() == patchSha256.lowercased(),
+              let patchedData = self.applySkyPatch(oldData: baseData, compressedPatch: patchData) else {
+          fallbackFull()
+          return
+        }
+
+        let fullDigest = SHA256.hash(data: patchedData).map { String(format: "%02x", $0) }.joined()
+        guard fullDigest.lowercased() == fullSha256.lowercased() else {
+          fallbackFull()
+          return
+        }
+
+        let patchedFile = self.fileManager.temporaryDirectory.appendingPathComponent("skybundle_\(updateId).bundle")
+        do {
+          try patchedData.write(to: patchedFile, options: .atomic)
+          let staged = self.stageBundle(
+            atPath: patchedFile.path,
+            updateId: updateId,
+            nativeFingerprint: nativeFingerprint
+          )
+          try? self.fileManager.removeItem(at: patchedFile)
+          completion(staged)
+        } catch {
+          fallbackFull()
+        }
+      }
+      return
+    }
+
+    fallbackFull()
+  }
+
   private func currentAppVersion() -> String {
     let short = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.0.0"
     let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "0"

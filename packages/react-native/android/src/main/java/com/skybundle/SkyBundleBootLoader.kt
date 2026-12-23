@@ -5,13 +5,17 @@ import android.content.pm.PackageManager
 import android.util.Base64
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.nio.ByteBuffer
 import java.security.KeyFactory
 import java.security.MessageDigest
 import java.security.Signature
 import java.security.spec.X509EncodedKeySpec
+import java.util.zip.Inflater
 
 data class SkyBundleState(
   var activeSlot: String = "embedded",
@@ -168,6 +172,158 @@ object SkyBundleBootLoader {
     } finally {
       if (tmpFile.exists()) tmpFile.delete()
     }
+  }
+
+  private fun inflateRaw(compressed: ByteArray): ByteArray? {
+    return try {
+      val inflater = Inflater(true)
+      inflater.setInput(compressed)
+      val out = ByteArrayOutputStream()
+      val buf = ByteArray(8192)
+      while (!inflater.finished()) {
+        val count = inflater.inflate(buf)
+        if (count == 0 && inflater.needsInput()) break
+        out.write(buf, 0, count)
+      }
+      inflater.end()
+      out.toByteArray()
+    } catch (_: Exception) {
+      null
+    }
+  }
+
+  fun applySkyPatch(oldData: ByteArray, compressedPatch: ByteArray): ByteArray? {
+    val patch = inflateRaw(compressedPatch) ?: return null
+    val magic = "SKYPATCH1".toByteArray(Charsets.US_ASCII)
+    if (patch.size < magic.size + 4) return null
+    for (i in magic.indices) {
+      if (patch[i] != magic[i]) return null
+    }
+    val buf = ByteBuffer.wrap(patch)
+    buf.position(magic.size)
+    val targetLen = buf.int
+    if (targetLen < 0) return null
+
+    val out = ByteArray(targetLen)
+    var outPos = 0
+
+    while (buf.hasRemaining()) {
+      val op = buf.get().toInt() and 0xFF
+      if (op == 0x01) {
+        if (buf.remaining() < 8) return null
+        val oldOffset = buf.int
+        val len = buf.int
+        if (oldOffset < 0 || len < 0 || oldOffset + len > oldData.size || outPos + len > targetLen) {
+          return null
+        }
+        System.arraycopy(oldData, oldOffset, out, outPos, len)
+        outPos += len
+      } else if (op == 0x02) {
+        if (buf.remaining() < 4) return null
+        val len = buf.int
+        if (len < 0 || buf.remaining() < len || outPos + len > targetLen) {
+          return null
+        }
+        buf.get(out, outPos, len)
+        outPos += len
+      } else {
+        return null
+      }
+    }
+    return if (outPos == targetLen) out else null
+  }
+
+  private fun downloadWithResume(urlString: String, destFile: File): Boolean {
+    return try {
+      val existingSize = if (destFile.exists()) destFile.length() else 0L
+      val conn = URL(urlString).openConnection() as HttpURLConnection
+      conn.connectTimeout = 15_000
+      conn.readTimeout = 30_000
+      if (existingSize > 0L) {
+        conn.setRequestProperty("Range", "bytes=$existingSize-")
+      }
+      val code = conn.responseCode
+      if (code == 206 && existingSize > 0L) {
+        conn.inputStream.use { input ->
+          FileOutputStream(destFile, true).use { output ->
+            input.copyTo(output)
+          }
+        }
+        true
+      } else if (code in 200..299) {
+        conn.inputStream.use { input ->
+          destFile.outputStream().use { output ->
+            input.copyTo(output)
+          }
+        }
+        true
+      } else {
+        false
+      }
+    } catch (_: Exception) {
+      false
+    }
+  }
+
+  private fun sha256Hex(data: ByteArray): String {
+    val digest = MessageDigest.getInstance("SHA-256").digest(data)
+    return digest.joinToString("") { "%02x".format(it) }
+  }
+
+  fun verifyAndApplyUpdate(
+    context: Context,
+    fullUrl: String,
+    fullSha256: String,
+    patchUrl: String,
+    patchSha256: String,
+    updateId: String,
+    nativeFingerprint: String,
+    canonicalPayload: String,
+    signature: String
+  ): Boolean {
+    if (!verifyEd25519Signature(context, canonicalPayload, signature)) {
+      return false
+    }
+
+    val state = loadState(context)
+    val baseFile = if (state.activeSlot == "slot_a" || state.activeSlot == "slot_b") {
+      File(slotDir(context, state.activeSlot), "index.android.bundle")
+    } else {
+      null
+    }
+
+    if (patchUrl.isNotEmpty() && baseFile != null && baseFile.exists()) {
+      val patchFile = File(context.cacheDir, "skybundle_$updateId.patch")
+      try {
+        if (downloadWithResume(patchUrl, patchFile)) {
+          val patchBytes = patchFile.readBytes()
+          if (sha256Hex(patchBytes).equals(patchSha256, ignoreCase = true)) {
+            val patchedBytes = applySkyPatch(baseFile.readBytes(), patchBytes)
+            if (patchedBytes != null && sha256Hex(patchedBytes).equals(fullSha256, ignoreCase = true)) {
+              val outFile = File(context.cacheDir, "skybundle_$updateId.bundle")
+              outFile.writeBytes(patchedBytes)
+              val staged = stageBundle(context, outFile.absolutePath, updateId, nativeFingerprint)
+              outFile.delete()
+              if (staged) return true
+            }
+          }
+        }
+      } catch (_: Exception) {
+        // Fall through to full-bundle download
+      } finally {
+        if (patchFile.exists()) patchFile.delete()
+      }
+    }
+
+    return verifyAndDownloadBundle(
+      context,
+      fullUrl,
+      fullSha256,
+      updateId,
+      nativeFingerprint,
+      canonicalPayload,
+      signature
+    )
   }
 
   private fun currentAppVersion(context: Context): String {

@@ -2,8 +2,10 @@ import { randomBytes } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
+  createBinaryPatch,
   sha256,
   signManifest,
+  type PatchArtifact,
   type Platform,
   type UpdateManifest,
 } from '@skybundle/core';
@@ -21,12 +23,15 @@ export interface PublishOptions {
   mandatory?: boolean;
   expectedFingerprint?: string;
   force?: boolean;
+  baseBundlePath?: string;
+  baseUpdateId?: string;
 }
 
 export interface PublishResult {
   updateId: string;
   nativeFingerprint: string;
   bundleUrl: string;
+  patchCount: number;
 }
 
 export async function runPublish(opts: PublishOptions): Promise<PublishResult> {
@@ -71,6 +76,36 @@ export async function runPublish(opts: PublishOptions): Promise<PublishResult> {
     throw new Error(`Failed to upload bundle: ${uploadRes.status} ${await uploadRes.text()}`);
   }
 
+  const patches: PatchArtifact[] = [];
+  if (opts.baseBundlePath && opts.baseUpdateId) {
+    const absBase = resolve(opts.cwd, opts.baseBundlePath);
+    if (!existsSync(absBase)) {
+      throw new Error(`Base bundle file not found: ${absBase}`);
+    }
+    const baseBytes = readFileSync(absBase);
+    const patchBytes = createBinaryPatch(baseBytes, bundleBytes);
+    const patchKey = `${opts.baseUpdateId}_${updateId}.skypatch`;
+    const patchUrl = `${opts.config.serverUrl}/bundles/${patchKey}`;
+
+    const patchUpload = await fetch(patchUrl, {
+      method: 'PUT',
+      headers: {
+        authorization: `Bearer ${opts.config.adminToken ?? ''}`,
+        'content-type': 'application/octet-stream',
+      },
+      body: patchBytes,
+    });
+    if (!patchUpload.ok) {
+      throw new Error(`Failed to upload patch: ${patchUpload.status} ${await patchUpload.text()}`);
+    }
+    patches.push({
+      baseUpdateId: opts.baseUpdateId,
+      url: patchUrl,
+      sha256: sha256(patchBytes),
+      sizeBytes: patchBytes.byteLength,
+    });
+  }
+
   const manifest: UpdateManifest = {
     schemaVersion: 1,
     updateId,
@@ -91,7 +126,7 @@ export async function runPublish(opts: PublishOptions): Promise<PublishResult> {
         sha256: sha256(bundleBytes),
         sizeBytes: bundleBytes.byteLength,
       },
-      patches: [],
+      patches,
     },
   };
 
@@ -112,5 +147,6 @@ export async function runPublish(opts: PublishOptions): Promise<PublishResult> {
     updateId,
     nativeFingerprint: fpResult.fingerprint,
     bundleUrl,
+    patchCount: patches.length,
   };
 }

@@ -101,17 +101,22 @@ describe('skybundle cli', () => {
         /Native fingerprint mismatch/,
       );
 
-      // 2. Valid publish uploads bundle + signed manifest
+      // 2. Valid publish uploads bundle + signed manifest + patch
+      writeFileSync(join(workDir, 'base.jsbundle'), 'console.log("base");');
       const res = await runPublish({
         cwd: workDir,
         config,
         platform: 'ios',
         bundlePath: './main.jsbundle',
         appVersionRange: '>=1.0.0',
+        baseBundlePath: './base.jsbundle',
+        baseUpdateId: 'upd_base_0',
       });
       assert.ok(res.updateId.startsWith('upd_'));
+      assert.equal(res.patchCount, 1);
       assert.equal(manifests.length, 1);
-      assert.equal(bundles.size, 1);
+      assert.equal(manifests[0].artifacts.patches.length, 1);
+      assert.equal(bundles.size, 2);
 
       // 3. Rollback halts the release
       await runRollback(config, res.updateId);

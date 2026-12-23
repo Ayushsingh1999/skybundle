@@ -6,6 +6,7 @@ import { computeNativeFingerprint } from '@skybundle/fingerprint';
 import { loadCliConfig, parseFlags } from './config.js';
 import { runPublish } from './publish.js';
 import { runRollback } from './rollback.js';
+import { startSimServer } from './sim.js';
 
 const args = process.argv.slice(2);
 const command = args[0];
@@ -19,8 +20,9 @@ Usage:
   skybundle keygen
   skybundle init
   skybundle fingerprint <ios|android>
-  skybundle publish --platform <ios|android> --bundle <path> --app-version <range> [--channel <name>] [--rollout <0-100>] [--fingerprint <hash>] [--force]
+  skybundle publish --platform <ios|android> --bundle <path> --app-version <range> [--channel <name>] [--rollout <0-100>] [--fingerprint <hash>] [--base-bundle <path> --base-update-id <id>] [--force]
   skybundle rollback --update-id <id> [--reason <text>]
+  skybundle sim [--port 8787]
   skybundle doctor
 `);
 }
@@ -107,8 +109,15 @@ async function main(): Promise<void> {
         mandatory: Boolean(flags.mandatory),
         expectedFingerprint: typeof flags.fingerprint === 'string' ? flags.fingerprint : undefined,
         force: Boolean(flags.force),
+        baseBundlePath: typeof flags['base-bundle'] === 'string' ? flags['base-bundle'] : undefined,
+        baseUpdateId: typeof flags['base-update-id'] === 'string' ? flags['base-update-id'] : undefined,
       });
-      console.log(`Published ${result.updateId} (fingerprint: ${result.nativeFingerprint})`);
+      console.log(`Published ${result.updateId} (fingerprint: ${result.nativeFingerprint}, patches: ${result.patchCount})`);
+      break;
+    }
+    case 'sim': {
+      const port = typeof flags.port === 'string' ? Number(flags.port) : 8787;
+      startSimServer(port);
       break;
     }
     case 'rollback': {

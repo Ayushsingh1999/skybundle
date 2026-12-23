@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
+  applyBinaryPatch,
   canonicalize,
+  createBinaryPatch,
   generateSigningKeyPair,
   getRolloutBucket,
   isDeviceInRollout,
@@ -76,5 +78,20 @@ describe('@skybundle/core', () => {
     assert.equal(satisfiesRange('1.3.0', '~1.2.3'), false);
     assert.equal(satisfiesRange('3.0.0', '1.0.0 || >=2.5.0'), true);
     assert.equal(satisfiesRange('invalid', '*'), false);
+  });
+
+  it('creates and applies SKYPATCH1 binary diffs accurately', () => {
+    const oldBundle = Buffer.from(
+      'A'.repeat(2000) + 'console.log("v1");' + 'B'.repeat(2000),
+      'utf8',
+    );
+    const newBundle = Buffer.from(
+      'A'.repeat(2000) + 'console.log("v2-patched");' + 'B'.repeat(2000),
+      'utf8',
+    );
+    const patch = createBinaryPatch(oldBundle, newBundle);
+    assert.ok(patch.byteLength < newBundle.byteLength);
+    const reconstructed = applyBinaryPatch(oldBundle, patch);
+    assert.equal(reconstructed.equals(newBundle), true);
   });
 });

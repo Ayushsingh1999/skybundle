@@ -22,6 +22,16 @@ export interface Spec extends TurboModule {
     canonicalPayload: string,
     signature: string,
   ): Promise<boolean>;
+  verifyAndApplyUpdate(
+    fullUrl: string,
+    fullSha256: string,
+    patchUrl: string,
+    patchSha256: string,
+    updateId: string,
+    nativeFingerprint: string,
+    canonicalPayload: string,
+    signature: string,
+  ): Promise<boolean>;
   clearUpdates(): Promise<void>;
 }
 

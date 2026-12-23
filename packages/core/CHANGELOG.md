@@ -1,5 +1,11 @@
 # @skybundle/core
 
+## 0.3.0
+
+### Minor Changes
+
+- Add SKYPATCH1 binary diffing, HTTP Range resume, native patch fallback, deep fingerprinting, and skybundle sim
+
 ## 0.2.0
 
 ### Minor Changes

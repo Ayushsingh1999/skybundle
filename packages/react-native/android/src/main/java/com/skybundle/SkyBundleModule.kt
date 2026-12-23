@@ -70,6 +70,34 @@ class SkyBundleModule(private val reactContext: ReactApplicationContext) :
   }
 
   @ReactMethod
+  fun verifyAndApplyUpdate(
+    fullUrl: String,
+    fullSha256: String,
+    patchUrl: String,
+    patchSha256: String,
+    updateId: String,
+    nativeFingerprint: String,
+    canonicalPayload: String,
+    signature: String,
+    promise: Promise
+  ) {
+    Thread {
+      val ok = SkyBundleBootLoader.verifyAndApplyUpdate(
+        reactContext,
+        fullUrl,
+        fullSha256,
+        patchUrl,
+        patchSha256,
+        updateId,
+        nativeFingerprint,
+        canonicalPayload,
+        signature
+      )
+      promise.resolve(ok)
+    }.start()
+  }
+
+  @ReactMethod
   fun clearUpdates(promise: Promise) {
     SkyBundleBootLoader.clearUpdates(reactContext)
     promise.resolve(null)

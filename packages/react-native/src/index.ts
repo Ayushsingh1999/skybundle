@@ -226,9 +226,10 @@ export const SkyBundle = {
   },
 
   /**
-   * Verifies the manifest Ed25519 signature natively, downloads the bundle,
-   * verifies its SHA-256 hash, stages it into the inactive A/B slot,
-   * and reports telemetry.
+   * Verifies the manifest Ed25519 signature natively, attempts a SKYPATCH1
+   * differential patch if a matching baseUpdateId exists (with automatic
+   * fallback to full bundle download + HTTP Range resume), verifies SHA-256,
+   * stages into the inactive A/B slot, and reports telemetry.
    */
   async downloadAndApply(
     config: SkyBundleConfig,
@@ -237,13 +238,20 @@ export const SkyBundle = {
     if (!NativeSkyBundle) return false;
     emit({ type: 'downloading', updateId: manifest.updateId });
 
+    const bootState = await SkyBundle.getBootState();
+    const matchingPatch = manifest.artifacts.patches?.find(
+      (p) => p.baseUpdateId === bootState.activeUpdateId,
+    );
+
     const { signature, ...unsigned } = manifest;
     const canonicalPayload = canonicalize(unsigned);
 
     emit({ type: 'verifying', updateId: manifest.updateId });
-    const ok = await NativeSkyBundle.verifyAndDownloadBundle(
+    const ok = await NativeSkyBundle.verifyAndApplyUpdate(
       manifest.artifacts.full.url,
       manifest.artifacts.full.sha256,
+      matchingPatch?.url ?? '',
+      matchingPatch?.sha256 ?? '',
       manifest.updateId,
       manifest.target.nativeFingerprint,
       canonicalPayload,
