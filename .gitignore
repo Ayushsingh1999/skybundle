@@ -1,0 +1,30 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build outputs
+dist/
+dist-test/
+lib/
+build/
+*.tsbuildinfo
+
+# Packages & tarballs
+*.tgz
+
+# Native & IDE
+.DS_Store
+Pods/
+DerivedData/
+*.xcworkspace/xcuserdata/
+*.xcodeproj/xcuserdata/
+.gradle/
+local.properties
+.idea/
+.vscode/
+
+# Secrets & local env
+.env
+.env.*
+*.pem
+skybundle.private.key

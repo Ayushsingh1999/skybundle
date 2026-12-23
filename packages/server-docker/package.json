@@ -1,0 +1,32 @@
+{
+  "name": "@skybundle/server-docker",
+  "version": "0.1.0",
+  "description": "Self-hosted single-container SkyBundle OTA server",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "skybundle-server": "./dist/index.js"
+  },
+  "files": [
+    "dist",
+    "Dockerfile"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "dependencies": {
+    "@skybundle/core": "workspace:*",
+    "@skybundle/server-core": "workspace:*"
+  },
+  "scripts": {
+    "build": "tsup src/index.ts --format esm --dts --clean",
+    "start": "node dist/index.js",
+    "typecheck": "tsc --noEmit",
+    "clean": "rm -rf dist"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Ayushsingh1999/skybundle.git",
+    "directory": "packages/server-docker"
+  }
+}

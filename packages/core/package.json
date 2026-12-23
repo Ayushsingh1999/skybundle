@@ -1,0 +1,34 @@
+{
+  "name": "@skybundle/core",
+  "version": "0.1.0",
+  "description": "Core types, Ed25519 signing, and rollout utilities for SkyBundle",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsup src/index.ts --format esm,cjs --dts --clean",
+    "typecheck": "tsc --noEmit",
+    "test": "tsc --outDir dist-test --declaration false --declarationMap false && node --test dist-test/index.test.js",
+    "clean": "rm -rf dist"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Ayushsingh1999/skybundle.git",
+    "directory": "packages/core"
+  }
+}
