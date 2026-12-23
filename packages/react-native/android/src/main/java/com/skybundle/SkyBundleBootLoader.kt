@@ -2,9 +2,16 @@ package com.skybundle
 
 import android.content.Context
 import android.content.pm.PackageManager
+import android.util.Base64
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import java.security.KeyFactory
+import java.security.MessageDigest
+import java.security.Signature
+import java.security.spec.X509EncodedKeySpec
 
 data class SkyBundleState(
   var activeSlot: String = "embedded",
@@ -83,6 +90,83 @@ object SkyBundleBootLoader {
       appInfo.metaData?.getString("SkyBundleNativeFingerprint") ?: ""
     } catch (_: Exception) {
       ""
+    }
+  }
+
+  private fun currentPublicKeyPem(context: Context): String {
+    return try {
+      val appInfo = context.packageManager.getApplicationInfo(
+        context.packageName,
+        PackageManager.GET_META_DATA
+      )
+      appInfo.metaData?.getString("SkyBundlePublicKey") ?: ""
+    } catch (_: Exception) {
+      ""
+    }
+  }
+
+  fun verifyEd25519Signature(context: Context, payload: String, signature: String): Boolean {
+    val pem = currentPublicKeyPem(context).trim()
+    if (pem.isEmpty()) return true
+    if (!signature.startsWith("ed25519:")) return false
+    return try {
+      val sigBytes = Base64.decode(signature.removePrefix("ed25519:"), Base64.DEFAULT)
+      val stripped = pem
+        .replace("-----BEGIN PUBLIC KEY-----", "")
+        .replace("-----END PUBLIC KEY-----", "")
+        .replace("\\s".toRegex(), "")
+      val spkiBytes = Base64.decode(stripped, Base64.DEFAULT)
+      val pubKey = KeyFactory.getInstance("Ed25519").generatePublic(X509EncodedKeySpec(spkiBytes))
+      val verifier = Signature.getInstance("Ed25519")
+      verifier.initVerify(pubKey)
+      verifier.update(payload.toByteArray(Charsets.UTF_8))
+      verifier.verify(sigBytes)
+    } catch (_: Exception) {
+      false
+    }
+  }
+
+  fun verifyAndDownloadBundle(
+    context: Context,
+    urlString: String,
+    expectedSha256: String,
+    updateId: String,
+    nativeFingerprint: String,
+    canonicalPayload: String,
+    signature: String
+  ): Boolean {
+    if (!verifyEd25519Signature(context, canonicalPayload, signature)) {
+      return false
+    }
+    val tmpFile = File(context.cacheDir, "skybundle_$updateId.tmp")
+    return try {
+      val conn = URL(urlString).openConnection() as HttpURLConnection
+      conn.connectTimeout = 15_000
+      conn.readTimeout = 30_000
+      if (conn.responseCode !in 200..299) {
+        return false
+      }
+      val digest = MessageDigest.getInstance("SHA-256")
+      conn.inputStream.use { input ->
+        tmpFile.outputStream().use { output ->
+          val buf = ByteArray(8192)
+          while (true) {
+            val read = input.read(buf)
+            if (read <= 0) break
+            digest.update(buf, 0, read)
+            output.write(buf, 0, read)
+          }
+        }
+      }
+      val actualHex = digest.digest().joinToString("") { "%02x".format(it) }
+      if (!actualHex.equals(expectedSha256, ignoreCase = true)) {
+        return false
+      }
+      stageBundle(context, tmpFile.absolutePath, updateId, nativeFingerprint)
+    } catch (_: Exception) {
+      false
+    } finally {
+      if (tmpFile.exists()) tmpFile.delete()
     }
   }
 

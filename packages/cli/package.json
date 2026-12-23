@@ -1,6 +1,6 @@
 {
   "name": "skybundle",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "CLI for SkyBundle — safe, self-hosted OTA updates for React Native",
   "license": "MIT",
   "type": "module",

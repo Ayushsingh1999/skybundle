@@ -14,6 +14,14 @@ export interface Spec extends TurboModule {
     updateId: string,
     nativeFingerprint: string,
   ): Promise<boolean>;
+  verifyAndDownloadBundle(
+    url: string,
+    expectedSha256: string,
+    updateId: string,
+    nativeFingerprint: string,
+    canonicalPayload: string,
+    signature: string,
+  ): Promise<boolean>;
   clearUpdates(): Promise<void>;
 }
 

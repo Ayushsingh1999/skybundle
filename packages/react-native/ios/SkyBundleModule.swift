@@ -43,6 +43,28 @@ final class SkyBundleModule: NSObject {
     resolve(ok)
   }
 
+  @objc func verifyAndDownloadBundle(
+    _ url: String,
+    expectedSha256: String,
+    updateId: String,
+    nativeFingerprint: String,
+    canonicalPayload: String,
+    signature: String,
+    resolver resolve: @escaping (Any?) -> Void,
+    rejecter reject: @escaping (String, String, Error?) -> Void
+  ) {
+    SkyBundleBootLoader.shared.verifyAndDownloadBundle(
+      urlString: url,
+      expectedSha256: expectedSha256,
+      updateId: updateId,
+      nativeFingerprint: nativeFingerprint,
+      canonicalPayload: canonicalPayload,
+      signature: signature
+    ) { ok in
+      resolve(ok)
+    }
+  }
+
   @objc func clearUpdates(
     _ resolve: @escaping (Any?) -> Void,
     rejecter reject: @escaping (String, String, Error?) -> Void

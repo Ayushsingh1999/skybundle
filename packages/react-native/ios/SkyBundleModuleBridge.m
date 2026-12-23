@@ -14,6 +14,15 @@ RCT_EXTERN_METHOD(stageBundle:(NSString *)bundlePath
                   resolver:(RCTPromiseResolveBlock)resolve
                   rejecter:(RCTPromiseRejectBlock)reject)
 
+RCT_EXTERN_METHOD(verifyAndDownloadBundle:(NSString *)url
+                  expectedSha256:(NSString *)expectedSha256
+                  updateId:(NSString *)updateId
+                  nativeFingerprint:(NSString *)nativeFingerprint
+                  canonicalPayload:(NSString *)canonicalPayload
+                  signature:(NSString *)signature
+                  resolver:(RCTPromiseResolveBlock)resolve
+                  rejecter:(RCTPromiseRejectBlock)reject)
+
 RCT_EXTERN_METHOD(clearUpdates:(RCTPromiseResolveBlock)resolve
                   rejecter:(RCTPromiseRejectBlock)reject)
 

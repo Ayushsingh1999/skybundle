@@ -1,4 +1,5 @@
 import Foundation
+import CryptoKit
 
 struct SkyBundleState: Codable {
   var activeSlot: String
@@ -52,6 +53,82 @@ public final class SkyBundleBootLoader: NSObject {
 
   private func currentFingerprint() -> String {
     Bundle.main.object(forInfoDictionaryKey: "SkyBundleNativeFingerprint") as? String ?? ""
+  }
+
+  private func currentPublicKeyPem() -> String {
+    Bundle.main.object(forInfoDictionaryKey: "SkyBundlePublicKey") as? String ?? ""
+  }
+
+  public func verifyEd25519Signature(payload: String, signature: String) -> Bool {
+    let pem = currentPublicKeyPem().trimmingCharacters(in: .whitespacesAndNewlines)
+    if pem.isEmpty {
+      return true
+    }
+    guard signature.hasPrefix("ed25519:") else { return false }
+    let sigBase64 = String(signature.dropFirst("ed25519:".count))
+    guard let sigData = Data(base64Encoded: sigBase64),
+          let payloadData = payload.data(using: .utf8) else {
+      return false
+    }
+
+    let stripped = pem
+      .replacingOccurrences(of: "-----BEGIN PUBLIC KEY-----", with: "")
+      .replacingOccurrences(of: "-----END PUBLIC KEY-----", with: "")
+      .components(separatedBy: .whitespacesAndNewlines)
+      .joined()
+    guard let spkiData = Data(base64Encoded: stripped), spkiData.count >= 32 else {
+      return false
+    }
+    let rawKey = spkiData.suffix(32)
+    guard let pubKey = try? Curve25519.Signing.PublicKey(rawRepresentation: rawKey) else {
+      return false
+    }
+    return pubKey.isValidSignature(sigData, for: payloadData)
+  }
+
+  public func verifyAndDownloadBundle(
+    urlString: String,
+    expectedSha256: String,
+    updateId: String,
+    nativeFingerprint: String,
+    canonicalPayload: String,
+    signature: String,
+    completion: @escaping (Bool) -> Void
+  ) {
+    guard verifyEd25519Signature(payload: canonicalPayload, signature: signature),
+          let url = URL(string: urlString) else {
+      completion(false)
+      return
+    }
+
+    let task = URLSession.shared.downloadTask(with: url) { [weak self] tempURL, response, error in
+      guard let self = self,
+            error == nil,
+            let http = response as? HTTPURLResponse,
+            (200...299).contains(http.statusCode),
+            let tempURL = tempURL,
+            let data = try? Data(contentsOf: tempURL) else {
+        completion(false)
+        return
+      }
+
+      let digest = SHA256.hash(data: data)
+      let hex = digest.map { String(format: "%02x", $0) }.joined()
+      guard hex.lowercased() == expectedSha256.lowercased() else {
+        try? self.fileManager.removeItem(at: tempURL)
+        completion(false)
+        return
+      }
+
+      let ok = self.stageBundle(
+        atPath: tempURL.path,
+        updateId: updateId,
+        nativeFingerprint: nativeFingerprint
+      )
+      try? self.fileManager.removeItem(at: tempURL)
+      completion(ok)
+    }
+    task.resume()
   }
 
   private func currentAppVersion() -> String {
