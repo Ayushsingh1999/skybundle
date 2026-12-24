@@ -98,4 +98,17 @@ final class SkyBundleModule: NSObject {
     SkyBundleBootLoader.shared.clearUpdates()
     resolve(nil)
   }
+
+  @objc func reloadApp(
+    _ resolve: @escaping (Any?) -> Void,
+    rejecter reject: @escaping (String, String, Error?) -> Void
+  ) {
+    DispatchQueue.main.async {
+      NotificationCenter.default.post(
+        name: NSNotification.Name("RCTTriggerReloadCommandNotification"),
+        object: nil
+      )
+      resolve(nil)
+    }
+  }
 }

@@ -37,4 +37,7 @@ RCT_EXTERN_METHOD(verifyAndApplyUpdate:(NSString *)fullUrl
 RCT_EXTERN_METHOD(clearUpdates:(RCTPromiseResolveBlock)resolve
                   rejecter:(RCTPromiseRejectBlock)reject)
 
+RCT_EXTERN_METHOD(reloadApp:(RCTPromiseResolveBlock)resolve
+                  rejecter:(RCTPromiseRejectBlock)reject)
+
 @end

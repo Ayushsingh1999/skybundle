@@ -20,7 +20,7 @@ Usage:
   skybundle keygen
   skybundle init
   skybundle fingerprint <ios|android>
-  skybundle publish --platform <ios|android> --bundle <path> --app-version <range> [--channel <name>] [--rollout <0-100>] [--fingerprint <hash>] [--base-bundle <path> --base-update-id <id>] [--force]
+  skybundle publish --platform <ios|android> --app-version <range> [--bundle <path>] [--entry-file index.js] [--channel <name>] [--rollout <0-100>] [--fingerprint <hash>] [--base-bundle <path> --base-update-id <id>] [--force]
   skybundle rollback --update-id <id> [--reason <text>]
   skybundle sim [--port 8787]
   skybundle doctor
@@ -93,8 +93,8 @@ async function main(): Promise<void> {
       const platform = flags.platform;
       const bundle = flags.bundle;
       const appVersion = flags['app-version'];
-      if ((platform !== 'ios' && platform !== 'android') || typeof bundle !== 'string' || typeof appVersion !== 'string') {
-        console.error('Error: --platform, --bundle, and --app-version are required.');
+      if ((platform !== 'ios' && platform !== 'android') || typeof appVersion !== 'string') {
+        console.error('Error: --platform and --app-version are required.');
         process.exit(1);
       }
       const config = loadCliConfig(process.cwd());
@@ -102,7 +102,8 @@ async function main(): Promise<void> {
         cwd: process.cwd(),
         config,
         platform,
-        bundlePath: bundle,
+        bundlePath: typeof bundle === 'string' ? bundle : undefined,
+        entryFile: typeof flags['entry-file'] === 'string' ? flags['entry-file'] : undefined,
         appVersionRange: appVersion,
         channel: typeof flags.channel === 'string' ? flags.channel : undefined,
         rolloutPercentage: typeof flags.rollout === 'string' ? Number(flags.rollout) : 100,

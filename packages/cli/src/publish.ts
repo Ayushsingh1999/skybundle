@@ -1,6 +1,8 @@
+import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import {
   createBinaryPatch,
   sha256,
@@ -16,7 +18,8 @@ export interface PublishOptions {
   cwd: string;
   config: SkyBundleCliConfig;
   platform: Platform;
-  bundlePath: string;
+  bundlePath?: string;
+  entryFile?: string;
   appVersionRange: string;
   channel?: string;
   rolloutPercentage?: number;
@@ -48,11 +51,38 @@ export async function runPublish(opts: PublishOptions): Promise<PublishResult> {
     );
   }
 
-  const absBundle = resolve(opts.cwd, opts.bundlePath);
-  if (!existsSync(absBundle)) {
-    throw new Error(`Bundle file not found: ${absBundle}`);
+  let tempBuildDir: string | null = null;
+  let absBundle: string;
+  if (opts.bundlePath) {
+    absBundle = resolve(opts.cwd, opts.bundlePath);
+  } else {
+    tempBuildDir = mkdtempSync(join(tmpdir(), 'skybundle-build-'));
+    const outName = opts.platform === 'ios' ? 'main.jsbundle' : 'index.android.bundle';
+    absBundle = join(tempBuildDir, outName);
+    execFileSync(
+      'npx',
+      [
+        '--no-install',
+        'react-native',
+        'bundle',
+        '--platform',
+        opts.platform,
+        '--dev',
+        'false',
+        '--entry-file',
+        opts.entryFile ?? 'index.js',
+        '--bundle-output',
+        absBundle,
+      ],
+      { cwd: opts.cwd, stdio: 'inherit' },
+    );
   }
-  const bundleBytes = readFileSync(absBundle);
+
+  try {
+    if (!existsSync(absBundle)) {
+      throw new Error(`Bundle file not found: ${absBundle}`);
+    }
+    const bundleBytes = readFileSync(absBundle);
 
   const absPrivKey = resolve(opts.cwd, opts.config.privateKeyPath);
   if (!existsSync(absPrivKey)) {
@@ -149,4 +179,9 @@ export async function runPublish(opts: PublishOptions): Promise<PublishResult> {
     bundleUrl,
     patchCount: patches.length,
   };
+  } finally {
+    if (tempBuildDir) {
+      rmSync(tempBuildDir, { recursive: true, force: true });
+    }
+  }
 }

@@ -1,3 +1,4 @@
+import { createElement, useEffect, type ComponentType } from 'react';
 import NativeSkyBundle from './NativeSkyBundle.js';
 
 export type RollbackReason =
@@ -280,5 +281,55 @@ export const SkyBundle = {
 
   async clearUpdates(): Promise<void> {
     await NativeSkyBundle?.clearUpdates();
+  },
+
+  async reloadApp(): Promise<void> {
+    await NativeSkyBundle?.reloadApp();
+  },
+
+  /**
+   * Higher-Order Component to wrap your root App/RootLayout component.
+   * Automatically starts the stability window, checks for updates, downloads
+   * & verifies them, and reloads immediately if `reloadOnForceUpdate` is true
+   * and the update is mandatory.
+   */
+  wrap<P extends Record<string, unknown>>(
+    options: SkyBundleConfig & {
+      reloadOnForceUpdate?: boolean;
+      onError?: (error: Error) => void;
+      onUpdateProcessCompleted?: (result: {
+        updated: boolean;
+        updateId?: string;
+      }) => void;
+    },
+  ) {
+    return function wrapComponent(WrappedComponent: ComponentType<P>): ComponentType<P> {
+      return function SkyBundleWrapper(props: P) {
+        useEffect(() => {
+          const cancelTimer = SkyBundle.startStabilityWindow(options);
+          SkyBundle.checkForUpdate(options)
+            .then(async (res) => {
+              if (res.available && res.manifest) {
+                const ok = await SkyBundle.downloadAndApply(options, res.manifest);
+                options.onUpdateProcessCompleted?.({
+                  updated: ok,
+                  updateId: res.updateId,
+                });
+                if (ok && res.mandatory && options.reloadOnForceUpdate) {
+                  await SkyBundle.reloadApp();
+                }
+              } else {
+                options.onUpdateProcessCompleted?.({ updated: false });
+              }
+            })
+            .catch((err) => {
+              options.onError?.(err instanceof Error ? err : new Error(String(err)));
+            });
+          return cancelTimer;
+        }, []);
+
+        return createElement(WrappedComponent, props);
+      };
+    };
   },
 };

@@ -32,6 +32,7 @@ export interface Spec extends TurboModule {
     canonicalPayload: string,
     signature: string,
   ): Promise<boolean>;
+  reloadApp(): Promise<void>;
   clearUpdates(): Promise<void>;
 }
 

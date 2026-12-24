@@ -102,4 +102,17 @@ class SkyBundleModule(private val reactContext: ReactApplicationContext) :
     SkyBundleBootLoader.clearUpdates(reactContext)
     promise.resolve(null)
   }
+
+  @ReactMethod
+  fun reloadApp(promise: Promise) {
+    val activity = reactContext.currentActivity
+    if (activity == null) {
+      promise.resolve(null)
+      return
+    }
+    activity.runOnUiThread {
+      activity.recreate()
+      promise.resolve(null)
+    }
+  }
 }

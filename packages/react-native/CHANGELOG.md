@@ -1,5 +1,11 @@
 # @skybundle/react-native
 
+## 0.4.0
+
+### Minor Changes
+
+- Add SkyBundle.wrap HOC, native reloadApp, CLI auto-bundling, and AWS S3 adapter
+
 ## 0.3.0
 
 ### Minor Changes

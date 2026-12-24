@@ -1,5 +1,16 @@
 # @skybundle/fingerprint
 
+## 0.4.0
+
+### Minor Changes
+
+- Add SkyBundle.wrap HOC, native reloadApp, CLI auto-bundling, and AWS S3 adapter
+
+### Patch Changes
+
+- Updated dependencies
+  - @skybundle/core@0.4.0
+
 ## 0.3.0
 
 ### Minor Changes

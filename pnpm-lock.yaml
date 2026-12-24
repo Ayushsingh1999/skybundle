@@ -21,6 +21,15 @@ importers:
         specifier: ^5.7.2
         version: 5.9.3
 
+  packages/adapter-aws:
+    dependencies:
+      '@skybundle/core':
+        specifier: workspace:*
+        version: link:../core
+      '@skybundle/server-core':
+        specifier: workspace:*
+        version: link:../server-core
+
   packages/adapter-cloudflare:
     dependencies:
       '@skybundle/core':
