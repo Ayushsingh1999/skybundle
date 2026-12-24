@@ -20,7 +20,7 @@ Usage:
   skybundle keygen
   skybundle init
   skybundle fingerprint <ios|android>
-  skybundle publish --platform <ios|android> --app-version <range> [--bundle <path>] [--entry-file index.js] [--channel <name>] [--rollout <0-100>] [--fingerprint <hash>] [--base-bundle <path> --base-update-id <id>] [--force]
+  skybundle publish -p <ios|android> -t <semver> [-c <channel>] [-m <message>] [-f] [-r <0-100>] [--bundle <path>] [--fingerprint <hash>] [--base-bundle <path> --base-update-id <id>] [--force]
   skybundle rollback --update-id <id> [--reason <text>]
   skybundle sim [--port 8787]
   skybundle doctor
@@ -108,6 +108,7 @@ async function main(): Promise<void> {
         channel: typeof flags.channel === 'string' ? flags.channel : undefined,
         rolloutPercentage: typeof flags.rollout === 'string' ? Number(flags.rollout) : 100,
         mandatory: Boolean(flags.mandatory),
+        message: typeof flags.message === 'string' ? flags.message : undefined,
         expectedFingerprint: typeof flags.fingerprint === 'string' ? flags.fingerprint : undefined,
         force: Boolean(flags.force),
         baseBundlePath: typeof flags['base-bundle'] === 'string' ? flags['base-bundle'] : undefined,

@@ -27,6 +27,7 @@ export interface UpdateManifest {
   updateId: string;
   channel: string;
   createdAt: string;
+  message?: string;
   target: UpdateTarget;
   rollout: RolloutConfig;
   artifacts: {

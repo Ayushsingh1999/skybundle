@@ -1,6 +1,6 @@
 {
   "name": "@skybundle/adapter-aws",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "AWS S3 storage adapter for SkyBundle OTA",
   "license": "MIT",
   "type": "module",

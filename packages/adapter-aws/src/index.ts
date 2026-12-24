@@ -21,9 +21,17 @@ export interface AwsS3StorageOptions {
   client: S3ClientLike;
   bucket: string;
   prefix?: string;
+  /** Optional CDN or S3 public base URL (e.g. https://cdn.yourapp.com) */
+  publicBaseUrl?: string;
+  /** Optional presigned URL resolver so mobile clients download directly from S3/CDN */
+  getDownloadUrl?: (key: string) => Promise<string> | string;
 }
 
-export function createS3StorageAdapter(options: AwsS3StorageOptions): StorageAdapter {
+export interface AwsStorageAdapter extends StorageAdapter {
+  resolveDownloadUrl?: (key: string) => Promise<string | null>;
+}
+
+export function createS3StorageAdapter(options: AwsS3StorageOptions): AwsStorageAdapter {
   const prefix = options.prefix ? `${options.prefix.replace(/\/$/, '')}/` : '';
 
   return {
@@ -50,11 +58,21 @@ export function createS3StorageAdapter(options: AwsS3StorageOptions): StorageAda
         return null;
       }
     },
+    async resolveDownloadUrl(key) {
+      const fullKey = `${prefix}${key}`;
+      if (options.getDownloadUrl) {
+        return await options.getDownloadUrl(fullKey);
+      }
+      if (options.publicBaseUrl) {
+        return `${options.publicBaseUrl.replace(/\/$/, '')}/${fullKey}`;
+      }
+      return null;
+    },
   };
 }
 
 export interface CreateAwsHandlerOptions {
-  storage: StorageAdapter;
+  storage: AwsStorageAdapter;
   metadata: MetadataAdapter;
   adminToken: string;
   publicKeyPem?: string;
@@ -78,12 +96,21 @@ export function createAwsHandler(options: CreateAwsHandlerOptions) {
         }
         const buf = new Uint8Array(await request.arrayBuffer());
         await options.storage.putObject(key, buf);
-        return new Response(JSON.stringify({ ok: true, key }), {
+        const directUrl = options.storage.resolveDownloadUrl
+          ? await options.storage.resolveDownloadUrl(key)
+          : null;
+        return new Response(JSON.stringify({ ok: true, key, url: directUrl }), {
           status: 201,
           headers: { 'content-type': 'application/json' },
         });
       }
       if (request.method === 'GET') {
+        const directUrl = options.storage.resolveDownloadUrl
+          ? await options.storage.resolveDownloadUrl(key)
+          : null;
+        if (directUrl) {
+          return Response.redirect(directUrl, 302);
+        }
         const data = await options.storage.getObject(key);
         if (!data) return new Response('Not found', { status: 404 });
         return new Response(Buffer.from(data), {

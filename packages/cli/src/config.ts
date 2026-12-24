@@ -24,14 +24,29 @@ export function loadCliConfig(cwd: string): SkyBundleCliConfig {
   };
 }
 
+const SHORT_FLAG_ALIASES: Record<string, string> = {
+  p: 'platform',
+  c: 'channel',
+  t: 'app-version',
+  f: 'mandatory',
+  m: 'message',
+  r: 'rollout',
+};
+
 export function parseFlags(args: string[]): Record<string, string | boolean> {
   const flags: Record<string, string | boolean> = {};
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
-    if (!arg.startsWith('--')) continue;
-    const key = arg.slice(2);
+    let key: string;
+    if (arg.startsWith('--')) {
+      key = arg.slice(2);
+    } else if (arg.startsWith('-') && arg.length === 2) {
+      key = SHORT_FLAG_ALIASES[arg.slice(1)] ?? arg.slice(1);
+    } else {
+      continue;
+    }
     const next = args[i + 1];
-    if (!next || next.startsWith('--')) {
+    if (!next || next.startsWith('-')) {
       flags[key] = true;
     } else {
       flags[key] = next;

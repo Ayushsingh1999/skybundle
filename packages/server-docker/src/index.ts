@@ -81,14 +81,14 @@ const server = createServer(async (req, res) => {
     const rows = manifests
       .map((m) => {
         const st = stats[m.updateId] ?? { totalApplied: 0, rolledBack: 0 };
-        return `<tr><td><code>${m.updateId}</code></td><td>${m.target.platform}</td><td>${m.channel}</td><td>${m.rollout.percentage}%</td><td>${st.totalApplied}</td><td>${st.rolledBack}</td></tr>`;
+        return `<tr><td><code>${m.updateId}</code></td><td>${m.target.platform}</td><td>${m.channel}</td><td>${m.rollout.percentage}%</td><td>${st.totalApplied}</td><td>${st.rolledBack}</td><td>${m.message ?? ''}</td></tr>`;
       })
       .join('');
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(`<!doctype html>
-<html><head><title>SkyBundle Console</title><style>body{font-family:system-ui,sans-serif;max-width:900px;margin:2rem auto;padding:0 1rem}table{width:100%;border-collapse:collapse}th,td{border:1px solid #ddd;padding:.5rem;text-align:left}</style></head>
+<html><head><title>SkyBundle Console</title><style>body{font-family:system-ui,sans-serif;max-width:960px;margin:2rem auto;padding:0 1rem}table{width:100%;border-collapse:collapse}th,td{border:1px solid #ddd;padding:.5rem;text-align:left}</style></head>
 <body><h1>SkyBundle Console</h1><p>Active releases &amp; telemetry</p>
-<table><thead><tr><th>Update ID</th><th>Platform</th><th>Channel</th><th>Rollout</th><th>Applied</th><th>Rolled Back</th></tr></thead>
-<tbody>${rows || '<tr><td colspan="6">No releases published yet.</td></tr>'}</tbody></table></body></html>`);
+<table><thead><tr><th>Update ID</th><th>Platform</th><th>Channel</th><th>Rollout</th><th>Applied</th><th>Rolled Back</th><th>Message</th></tr></thead>
+<tbody>${rows || '<tr><td colspan="7">No releases published yet.</td></tr>'}</tbody></table></body></html>`);
     return;
   }
 

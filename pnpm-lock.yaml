@@ -39,6 +39,15 @@ importers:
         specifier: workspace:*
         version: link:../server-core
 
+  packages/adapter-mongodb:
+    dependencies:
+      '@skybundle/core':
+        specifier: workspace:*
+        version: link:../core
+      '@skybundle/server-core':
+        specifier: workspace:*
+        version: link:../server-core
+
   packages/cli:
     dependencies:
       '@skybundle/core':

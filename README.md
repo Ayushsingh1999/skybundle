@@ -25,9 +25,11 @@ SkyBundle lets you ship JavaScript, TypeScript, and asset updates directly to iO
 | `skybundle` | CLI (`init`, `keygen`, `fingerprint`, `publish`, `rollback`, `sim`, `doctor`) |
 | `@skybundle/core` | Manifest schema, canonical JSON, Ed25519 sign/verify, semver, `SKYPATCH1` |
 | `@skybundle/fingerprint` | Deterministic iOS & Android native dependency fingerprint generator |
-| `@skybundle/server-core` | Web-standard OTA router (`/check`, `/publish`, `/rollback`, `/telemetry`) + Auto-Halt |
+| `@skybundle/server-core` | Web-standard OTA router (`/check`, `/publish`, `/rollback`, `/telemetry`), `toNodeHandler`, Auto-Halt |
 | `@skybundle/server-docker` | Single-container self-hosted server + Web Console UI |
 | `@skybundle/adapter-cloudflare` | Edge adapter for Cloudflare Workers + R2 + D1 |
+| `@skybundle/adapter-aws` | AWS S3 storage adapter with direct S3/CDN URL support |
+| `@skybundle/adapter-mongodb` | MongoDB / Mongoose `MetadataAdapter` for Express backends |
 
 ---
 
@@ -49,6 +51,29 @@ SKYBUNDLE_ADMIN_TOKEN="your-secret-token" npx @skybundle/server-docker
 
 #### Option C: Cloudflare Workers + R2 + D1
 Use `@skybundle/adapter-cloudflare` and apply [packages/adapter-cloudflare/schema.sql](packages/adapter-cloudflare/schema.sql) to your D1 database.
+
+#### Option D: Existing Express.js + MongoDB + AWS S3 Backend
+```js
+import express from "express";
+import { S3Client } from "@aws-sdk/client-s3";
+import { toNodeHandler } from "@skybundle/server-core";
+import { createS3StorageAdapter, createAwsHandler } from "@skybundle/adapter-aws";
+import { createMongoMetadataAdapter } from "@skybundle/adapter-mongodb";
+
+const app = express();
+const storage = createS3StorageAdapter({
+  client: new S3Client({ region: "ap-south-1" }),
+  bucket: process.env.SKYBUNDLE_S3_BUCKET,
+  publicBaseUrl: process.env.SKYBUNDLE_CDN_URL, // optional direct S3/CloudFront URL
+});
+const metadata = createMongoMetadataAdapter({ manifests: ManifestModel, telemetry: TelemetryModel });
+
+app.use("/ota", toNodeHandler(createAwsHandler({
+  storage,
+  metadata,
+  adminToken: process.env.SKYBUNDLE_ADMIN_TOKEN,
+})));
+```
 
 ---
 
@@ -187,19 +212,20 @@ npx skybundle init
 # Compute native fingerprint (ios | android)
 npx skybundle fingerprint ios
 
-# Publish a full OTA bundle
+# Publish an OTA update (auto-bundles JS, blocks if native deps changed)
 npx skybundle publish \
-  --platform ios \
-  --bundle ./dist/main.jsbundle \
-  --app-version ">=1.0.0 <2.0.0" \
-  --fingerprint "sha256:<YOUR_FINGERPRINT>" \
-  --rollout 100
+  -p ios \
+  -t ">=1.0.0 <2.0.0" \
+  -c production \
+  -f \
+  -m "Fix checkout spacing" \
+  --fingerprint "sha256:<YOUR_FINGERPRINT>"
 
 # Publish a differential SKYPATCH1 update against a previous bundle
 npx skybundle publish \
-  --platform ios \
+  -p ios \
+  -t ">=1.0.0 <2.0.0" \
   --bundle ./dist/v2.jsbundle \
-  --app-version ">=1.0.0 <2.0.0" \
   --base-bundle ./dist/v1.jsbundle \
   --base-update-id upd_123456
 
@@ -212,6 +238,22 @@ npx skybundle sim --port 8787
 # Verify config, keys, and server connectivity
 npx skybundle doctor
 ```
+
+---
+
+## What Can vs. Cannot Be Updated via OTA
+
+* **Can be updated:** UI/layouts, Tailwind/NativeWind styles, JS/TS business logic, state management, bundled static images/SVGs/Lottie, API endpoints, and routing.
+* **Cannot be updated (requires a new store build):** Adding/upgrading native modules, `AndroidManifest.xml` / `Info.plist` permission changes, Swift/Kotlin/Obj-C code changes, or React Native / Expo SDK upgrades. *(SkyBundle's native fingerprint guardrail automatically blocks accidental publishes when native deps change.)*
+
+## Troubleshooting
+
+1. **Verify the server is serving an update manually:**
+   ```bash
+   curl "https://ota.yourapp.com/check?platform=android&channel=production&appVersion=1.0.0&fingerprint=sha256:<YOUR_FP>&deviceId=test"
+   ```
+   A `200` returns the signed manifest; `204` means no update matches your `appVersion` range, `channel`, or `nativeFingerprint`.
+2. **Release doesn't apply immediately:** Pass `-f` (`--mandatory`) during `skybundle publish` and set `reloadOnForceUpdate: true` in `SkyBundle.wrap(...)`, or close and reopen the app once staged.
 
 ---
 

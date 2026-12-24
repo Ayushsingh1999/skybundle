@@ -24,6 +24,7 @@ export interface PublishOptions {
   channel?: string;
   rolloutPercentage?: number;
   mandatory?: boolean;
+  message?: string;
   expectedFingerprint?: string;
   force?: boolean;
   baseBundlePath?: string;
@@ -141,6 +142,7 @@ export async function runPublish(opts: PublishOptions): Promise<PublishResult> {
     updateId,
     channel: opts.channel ?? opts.config.channel,
     createdAt: new Date().toISOString(),
+    message: opts.message,
     target: {
       platform: opts.platform,
       appVersionRange: opts.appVersionRange,

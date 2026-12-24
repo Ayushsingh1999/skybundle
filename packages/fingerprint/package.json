@@ -1,6 +1,6 @@
 {
   "name": "@skybundle/fingerprint",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Deterministic native dependency fingerprint generator for SkyBundle",
   "license": "MIT",
   "type": "module",

@@ -1,6 +1,6 @@
 {
   "name": "@skybundle/core",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Core types, Ed25519 signing, and rollout utilities for SkyBundle",
   "license": "MIT",
   "type": "module",
