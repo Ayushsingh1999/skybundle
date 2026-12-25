@@ -10,6 +10,10 @@ export interface SkyBundleCliConfig {
 }
 
 export function loadCliConfig(cwd: string): SkyBundleCliConfig {
+  const envPath = join(cwd, '.env');
+  if (existsSync(envPath) && typeof process.loadEnvFile === 'function') {
+    process.loadEnvFile(envPath);
+  }
   const configPath = join(cwd, 'skybundle.config.json');
   if (!existsSync(configPath)) {
     throw new Error('Missing skybundle.config.json. Run "skybundle init" first.');

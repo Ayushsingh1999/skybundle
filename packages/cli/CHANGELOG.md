@@ -1,5 +1,11 @@
 # skybundle
 
+## 0.6.1
+
+### Patch Changes
+
+- Auto-load .env in CLI config when present
+
 ## 0.6.0
 
 ### Minor Changes
