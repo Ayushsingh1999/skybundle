@@ -9,7 +9,11 @@ export interface SkyBundleCliConfig {
   adminToken?: string;
 }
 
-export function loadCliConfig(cwd: string, channelOverride?: string): SkyBundleCliConfig {
+export function loadCliConfig(
+  cwd: string,
+  channelOverride?: string,
+  envFileOverride?: string,
+): SkyBundleCliConfig {
   const tryLoadEnv = (filename: string) => {
     const p = join(cwd, filename);
     if (existsSync(p) && typeof process.loadEnvFile === 'function') {
@@ -18,9 +22,13 @@ export function loadCliConfig(cwd: string, channelOverride?: string): SkyBundleC
   };
 
   tryLoadEnv('.env');
-  const envName = channelOverride ?? process.env.APP_ENV;
+  tryLoadEnv('.env.local');
+  const envName = channelOverride ?? process.env.NODE_ENV ?? process.env.APP_ENV;
   if (envName) {
     tryLoadEnv(`.env.${envName}`);
+  }
+  if (envFileOverride) {
+    tryLoadEnv(envFileOverride);
   }
 
   const configPath = join(cwd, 'skybundle.config.json');

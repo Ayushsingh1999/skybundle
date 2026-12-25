@@ -20,7 +20,7 @@ Usage:
   skybundle keygen
   skybundle init
   skybundle fingerprint <ios|android>
-  skybundle publish -p <ios|android> -t <semver> [-c <channel>] [-m <message>] [-f] [-r <0-100>] [--bundle <path>] [--fingerprint <hash>] [--base-bundle <path> --base-update-id <id>] [--force]
+  skybundle publish -p <ios|android> -t <semver> [-c <channel>] [-m <message>] [-f] [-r <0-100>] [--env-file <path>] [--bundle <path>] [--fingerprint <hash>] [--base-bundle <path> --base-update-id <id>] [--force]
   skybundle rollback --update-id <id> [--reason <text>]
   skybundle sim [--port 8787]
   skybundle doctor
@@ -98,7 +98,8 @@ async function main(): Promise<void> {
         process.exit(1);
       }
       const channel = typeof flags.channel === 'string' ? flags.channel : undefined;
-      const config = loadCliConfig(process.cwd(), channel);
+      const envFile = typeof flags['env-file'] === 'string' ? flags['env-file'] : undefined;
+      const config = loadCliConfig(process.cwd(), channel, envFile);
       const result = await runPublish({
         cwd: process.cwd(),
         config,
@@ -130,7 +131,8 @@ async function main(): Promise<void> {
         process.exit(1);
       }
       const channel = typeof flags.channel === 'string' ? flags.channel : undefined;
-      const config = loadCliConfig(process.cwd(), channel);
+      const envFile = typeof flags['env-file'] === 'string' ? flags['env-file'] : undefined;
+      const config = loadCliConfig(process.cwd(), channel, envFile);
       await runRollback(
         config,
         updateId,
