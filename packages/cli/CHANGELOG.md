@@ -1,5 +1,13 @@
 # skybundle
 
+## 0.5.1
+
+### Patch Changes
+
+- Fix React Native Android autolinking, Windows npx execution, and MongoDB \_id stripping for Ed25519 verification
+- Updated dependencies
+  - @skybundle/fingerprint@0.5.1
+
 ## 0.5.0
 
 ### Minor Changes

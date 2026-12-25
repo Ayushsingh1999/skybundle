@@ -57,7 +57,14 @@ export function createMongoMetadataAdapter(
         })
         .sort({ createdAt: -1 })
         .limit(20);
-      return await execFind(chain);
+      const docs = await execFind(chain);
+      return docs.map((doc) => {
+        const { _id, __v, ...manifest } = doc as SignedManifest & {
+          _id?: unknown;
+          __v?: unknown;
+        };
+        return manifest as SignedManifest;
+      });
     },
 
     async saveManifest(manifest) {

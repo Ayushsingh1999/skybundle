@@ -75,7 +75,7 @@ export async function runPublish(opts: PublishOptions): Promise<PublishResult> {
         '--bundle-output',
         absBundle,
       ],
-      { cwd: opts.cwd, stdio: 'inherit' },
+      { cwd: opts.cwd, stdio: 'inherit', shell: process.platform === 'win32' },
     );
   }
 

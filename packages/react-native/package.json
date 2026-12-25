@@ -1,17 +1,16 @@
 {
   "name": "@skybundle/react-native",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "React Native SDK for SkyBundle OTA updates",
   "license": "MIT",
-  "type": "module",
-  "main": "./dist/index.cjs",
-  "module": "./dist/index.js",
+  "main": "./dist/index.js",
+  "module": "./dist/index.mjs",
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
-      "import": "./dist/index.js",
-      "require": "./dist/index.cjs"
+      "import": "./dist/index.mjs",
+      "require": "./dist/index.js"
     }
   },
   "files": [
@@ -29,14 +28,6 @@
   "peerDependencies": {
     "react": "*",
     "react-native": "*"
-  },
-  "codegenConfig": {
-    "name": "SkyBundleSpec",
-    "type": "modules",
-    "jsSrcsDir": "src",
-    "android": {
-      "javaPackageName": "com.skybundle"
-    }
   },
   "scripts": {
     "build": "tsup src/index.ts --format esm,cjs --dts --clean",

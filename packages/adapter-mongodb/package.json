@@ -1,6 +1,6 @@
 {
   "name": "@skybundle/adapter-mongodb",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "MongoDB / Mongoose metadata adapter for SkyBundle OTA",
   "license": "MIT",
   "type": "module",

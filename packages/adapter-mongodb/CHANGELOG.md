@@ -1,5 +1,11 @@
 # @skybundle/adapter-mongodb
 
+## 0.2.1
+
+### Patch Changes
+
+- Fix React Native Android autolinking, Windows npx execution, and MongoDB \_id stripping for Ed25519 verification
+
 ## 0.2.0
 
 ### Minor Changes

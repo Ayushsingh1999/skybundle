@@ -61,6 +61,7 @@ export function computeNativeFingerprint(
         encoding: 'utf8',
         stdio: ['ignore', 'pipe', 'ignore'],
         timeout: 5000,
+        shell: process.platform === 'win32',
       });
       const parsed = JSON.parse(raw) as { dependencies?: Record<string, unknown> };
       if (parsed.dependencies) {

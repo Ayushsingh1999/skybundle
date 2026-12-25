@@ -55,14 +55,14 @@ Use `@skybundle/adapter-cloudflare` and apply [packages/adapter-cloudflare/schem
 #### Option D: Existing Express.js + MongoDB + AWS S3 Backend
 ```js
 import express from "express";
-import { S3Client } from "@aws-sdk/client-s3";
+import { S3 } from "@aws-sdk/client-s3";
 import { toNodeHandler } from "@skybundle/server-core";
 import { createS3StorageAdapter, createAwsHandler } from "@skybundle/adapter-aws";
 import { createMongoMetadataAdapter } from "@skybundle/adapter-mongodb";
 
 const app = express();
 const storage = createS3StorageAdapter({
-  client: new S3Client({ region: "ap-south-1" }),
+  client: new S3({ region: "ap-south-1" }),
   bucket: process.env.SKYBUNDLE_S3_BUCKET,
   publicBaseUrl: process.env.SKYBUNDLE_CDN_URL, // optional direct S3/CloudFront URL
 });
