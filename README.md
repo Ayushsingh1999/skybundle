@@ -266,9 +266,8 @@ export default SkyBundle.wrap({
 
 1. **Build and release your native binary (APK/AAB/IPA) once.**
 2. **Push JS/TS/styles/assets OTA updates anytime:**
+   Put `SKYBUNDLE_ADMIN_TOKEN` (and optionally `SKYBUNDLE_SERVER_URL`) in `.env`, `.env.local`, or `.env.<channel>` (e.g. `.env.staging`, `.env.production`), or pass `--env-file <path>`:
    ```bash
-   export SKYBUNDLE_ADMIN_TOKEN="your-random-secret-token"
-
    # Auto-bundles JS + assets (SKYARC1), signs with Ed25519, and publishes
    npx skybundle publish \
      -p android \
@@ -299,7 +298,7 @@ export default SkyBundle.wrap({
 | `skybundle init` | Creates `skybundle.config.json` |
 | `skybundle keygen` | Generates Ed25519 keypair (`skybundle.public.pem` / `skybundle.private.key`) |
 | `skybundle fingerprint <ios\|android>` | Computes deterministic native fingerprint |
-| `skybundle publish` | Flags: `-p` (`--platform`), `-t` (`--app-version`), `-c` (`--channel`), `-f` (`--mandatory`), `-m` (`--message`), `-r` (`--rollout`), `--bundle`, `--fingerprint`, `--force` |
+| `skybundle publish` | Flags: `-p` (`--platform`), `-t` (`--app-version`), `-c` (`--channel`), `-f` (`--mandatory`), `-m` (`--message`), `-r` (`--rollout`), `--env-file`, `--bundle`, `--fingerprint`, `--force` |
 | `skybundle rollback` | Flags: `--update-id`, `--reason` |
 | `skybundle sim` | Starts local OTA simulator (`--port 8787`) |
 | `skybundle doctor` | Verifies config, keys, and server `/health` |
