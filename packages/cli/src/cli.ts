@@ -97,7 +97,8 @@ async function main(): Promise<void> {
         console.error('Error: --platform and --app-version are required.');
         process.exit(1);
       }
-      const config = loadCliConfig(process.cwd());
+      const channel = typeof flags.channel === 'string' ? flags.channel : undefined;
+      const config = loadCliConfig(process.cwd(), channel);
       const result = await runPublish({
         cwd: process.cwd(),
         config,
@@ -128,7 +129,8 @@ async function main(): Promise<void> {
         console.error('Error: --update-id is required.');
         process.exit(1);
       }
-      const config = loadCliConfig(process.cwd());
+      const channel = typeof flags.channel === 'string' ? flags.channel : undefined;
+      const config = loadCliConfig(process.cwd(), channel);
       await runRollback(
         config,
         updateId,

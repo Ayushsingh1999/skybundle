@@ -9,19 +9,28 @@ export interface SkyBundleCliConfig {
   adminToken?: string;
 }
 
-export function loadCliConfig(cwd: string): SkyBundleCliConfig {
-  const envPath = join(cwd, '.env');
-  if (existsSync(envPath) && typeof process.loadEnvFile === 'function') {
-    process.loadEnvFile(envPath);
+export function loadCliConfig(cwd: string, channelOverride?: string): SkyBundleCliConfig {
+  const tryLoadEnv = (filename: string) => {
+    const p = join(cwd, filename);
+    if (existsSync(p) && typeof process.loadEnvFile === 'function') {
+      process.loadEnvFile(p);
+    }
+  };
+
+  tryLoadEnv('.env');
+  const envName = channelOverride ?? process.env.APP_ENV;
+  if (envName) {
+    tryLoadEnv(`.env.${envName}`);
   }
+
   const configPath = join(cwd, 'skybundle.config.json');
   if (!existsSync(configPath)) {
     throw new Error('Missing skybundle.config.json. Run "skybundle init" first.');
   }
   const raw = JSON.parse(readFileSync(configPath, 'utf8')) as Partial<SkyBundleCliConfig>;
   return {
-    serverUrl: (raw.serverUrl ?? 'http://localhost:8787').replace(/\/$/, ''),
-    channel: raw.channel ?? 'production',
+    serverUrl: (process.env.SKYBUNDLE_SERVER_URL ?? raw.serverUrl ?? 'http://localhost:8787').replace(/\/$/, ''),
+    channel: channelOverride ?? raw.channel ?? 'production',
     publicKeyPath: raw.publicKeyPath ?? './skybundle.public.pem',
     privateKeyPath: raw.privateKeyPath ?? './skybundle.private.key',
     adminToken: process.env.SKYBUNDLE_ADMIN_TOKEN ?? raw.adminToken ?? 'dev-admin-token',
