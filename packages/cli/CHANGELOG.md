@@ -1,5 +1,18 @@
 # skybundle
 
+## 0.6.0
+
+### Minor Changes
+
+- Add SKYARC1 bundle + static assets packaging and native extraction
+
+### Patch Changes
+
+- Updated dependencies
+  - @skybundle/core@0.6.0
+  - @skybundle/fingerprint@0.5.2
+  - @skybundle/server-core@0.5.1
+
 ## 0.5.1
 
 ### Patch Changes

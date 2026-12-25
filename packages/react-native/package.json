@@ -1,6 +1,6 @@
 {
   "name": "@skybundle/react-native",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "description": "React Native SDK for SkyBundle OTA updates",
   "license": "MIT",
   "main": "./dist/index.js",

@@ -1,12 +1,14 @@
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join, relative, resolve } from 'node:path';
 import {
   createBinaryPatch,
+  createBundleArchive,
   sha256,
   signManifest,
+  type ArchiveEntry,
   type PatchArtifact,
   type Platform,
   type UpdateManifest,
@@ -74,16 +76,40 @@ export async function runPublish(opts: PublishOptions): Promise<PublishResult> {
         opts.entryFile ?? 'index.js',
         '--bundle-output',
         absBundle,
+        '--assets-dest',
+        tempBuildDir,
       ],
       { cwd: opts.cwd, stdio: 'inherit', shell: process.platform === 'win32' },
     );
+  }
+
+  function collectArchiveEntries(rootDir: string, dir = rootDir): ArchiveEntry[] {
+    const out: ArchiveEntry[] = [];
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const full = join(dir, entry.name);
+      if (entry.isDirectory()) {
+        out.push(...collectArchiveEntries(rootDir, full));
+      } else if (entry.isFile()) {
+        out.push({
+          path: relative(rootDir, full).replace(/\\/g, '/'),
+          data: readFileSync(full),
+        });
+      }
+    }
+    return out;
   }
 
   try {
     if (!existsSync(absBundle)) {
       throw new Error(`Bundle file not found: ${absBundle}`);
     }
-    const bundleBytes = readFileSync(absBundle);
+    let bundleBytes: Buffer;
+    if (tempBuildDir) {
+      const entries = collectArchiveEntries(tempBuildDir);
+      bundleBytes = entries.length > 1 ? createBundleArchive(entries) : readFileSync(absBundle);
+    } else {
+      bundleBytes = readFileSync(absBundle);
+    }
 
   const absPrivKey = resolve(opts.cwd, opts.config.privateKeyPath);
   if (!existsSync(absPrivKey)) {

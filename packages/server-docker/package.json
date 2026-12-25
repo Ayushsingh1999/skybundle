@@ -1,6 +1,6 @@
 {
   "name": "@skybundle/server-docker",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "Self-hosted single-container SkyBundle OTA server",
   "license": "MIT",
   "type": "module",

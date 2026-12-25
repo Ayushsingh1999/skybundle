@@ -1,5 +1,12 @@
 # @skybundle/fingerprint
 
+## 0.5.2
+
+### Patch Changes
+
+- Updated dependencies
+  - @skybundle/core@0.6.0
+
 ## 0.5.1
 
 ### Patch Changes

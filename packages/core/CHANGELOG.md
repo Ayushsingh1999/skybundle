@@ -1,5 +1,11 @@
 # @skybundle/core
 
+## 0.6.0
+
+### Minor Changes
+
+- Add SKYARC1 bundle + static assets packaging and native extraction
+
 ## 0.5.0
 
 ### Minor Changes

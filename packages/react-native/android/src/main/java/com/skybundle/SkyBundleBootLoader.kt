@@ -434,7 +434,19 @@ object SkyBundleBootLoader {
     return try {
       if (targetDir.exists()) targetDir.deleteRecursively()
       targetDir.mkdirs()
-      File(sourcePath).copyTo(destBundle, overwrite = true)
+
+      val rawData = File(sourcePath).readBytes()
+      val archiveEntries = extractSkyArchive(rawData)
+      if (archiveEntries != null) {
+        for ((relPath, fileData) in archiveEntries) {
+          if (relPath.contains("..")) continue
+          val outFile = File(targetDir, relPath)
+          outFile.parentFile?.mkdirs()
+          outFile.writeBytes(fileData)
+        }
+      } else {
+        File(sourcePath).copyTo(destBundle, overwrite = true)
+      }
 
       state.activeSlot = targetSlot
       state.activeUpdateId = updateId
@@ -446,6 +458,34 @@ object SkyBundleBootLoader {
     } catch (_: Exception) {
       false
     }
+  }
+
+  private fun extractSkyArchive(compressed: ByteArray): List<Pair<String, ByteArray>>? {
+    val raw = inflateRaw(compressed) ?: return null
+    val magic = "SKYARC1".toByteArray(Charsets.US_ASCII)
+    if (raw.size < magic.size + 4) return null
+    for (i in magic.indices) {
+      if (raw[i] != magic[i]) return null
+    }
+    val buf = ByteBuffer.wrap(raw)
+    buf.position(magic.size)
+    val count = buf.int
+    if (count < 0) return null
+    val entries = mutableListOf<Pair<String, ByteArray>>()
+    for (i in 0 until count) {
+      if (buf.remaining() < 2) return null
+      val pathLen = buf.short.toInt() and 0xFFFF
+      if (buf.remaining() < pathLen + 4) return null
+      val pathBytes = ByteArray(pathLen)
+      buf.get(pathBytes)
+      val relPath = String(pathBytes, Charsets.UTF_8)
+      val dataLen = buf.int
+      if (dataLen < 0 || buf.remaining() < dataLen) return null
+      val data = ByteArray(dataLen)
+      buf.get(data)
+      entries.add(relPath to data)
+    }
+    return entries
   }
 
   fun clearUpdates(context: Context) {

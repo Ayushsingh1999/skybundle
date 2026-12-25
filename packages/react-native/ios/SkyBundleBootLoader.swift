@@ -400,7 +400,18 @@ public final class SkyBundleBootLoader: NSObject {
         try fileManager.removeItem(at: targetDir)
       }
       try fileManager.createDirectory(at: targetDir, withIntermediateDirectories: true)
-      try fileManager.copyItem(atPath: sourcePath, toPath: destBundle.path)
+
+      let rawData = try Data(contentsOf: URL(fileURLWithPath: sourcePath))
+      if let entries = extractSkyArchive(compressed: rawData) {
+        for (relPath, fileData) in entries {
+          if relPath.contains("..") { continue }
+          let outURL = targetDir.appendingPathComponent(relPath)
+          try fileManager.createDirectory(at: outURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+          try fileData.write(to: outURL, options: .atomic)
+        }
+      } else {
+        try fileManager.copyItem(atPath: sourcePath, toPath: destBundle.path)
+      }
 
       state.activeSlot = targetSlot
       state.activeUpdateId = updateId
@@ -412,6 +423,35 @@ public final class SkyBundleBootLoader: NSObject {
     } catch {
       return false
     }
+  }
+
+  private func extractSkyArchive(compressed: Data) -> [(String, Data)]? {
+    guard let raw = try? (compressed as NSData).decompressed(using: .zlib) as Data else {
+      return nil
+    }
+    let magic = Data("SKYARC1".utf8)
+    guard raw.count >= magic.count + 4, raw.prefix(magic.count) == magic else {
+      return nil
+    }
+    let count = readUInt32BE(raw, at: magic.count)
+    var pos = magic.count + 4
+    var entries: [(String, Data)] = []
+    for _ in 0..<count {
+      guard pos + 2 <= raw.count else { return nil }
+      let pathLen = (Int(raw[pos]) << 8) | Int(raw[pos + 1])
+      pos += 2
+      guard pos + pathLen + 4 <= raw.count,
+            let relPath = String(data: raw[pos..<(pos + pathLen)], encoding: .utf8) else {
+        return nil
+      }
+      pos += pathLen
+      let dataLen = readUInt32BE(raw, at: pos)
+      pos += 4
+      guard pos + dataLen <= raw.count else { return nil }
+      entries.append((relPath, raw[pos..<(pos + dataLen)]))
+      pos += dataLen
+    }
+    return entries
   }
 
   @objc public func clearUpdates() {

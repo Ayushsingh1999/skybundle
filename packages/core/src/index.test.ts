@@ -4,6 +4,8 @@ import {
   applyBinaryPatch,
   canonicalize,
   createBinaryPatch,
+  createBundleArchive,
+  extractBundleArchive,
   generateSigningKeyPair,
   getRolloutBucket,
   isDeviceInRollout,
@@ -93,5 +95,17 @@ describe('@skybundle/core', () => {
     assert.ok(patch.byteLength < newBundle.byteLength);
     const reconstructed = applyBinaryPatch(oldBundle, patch);
     assert.equal(reconstructed.equals(newBundle), true);
+  });
+
+  it('packs and extracts SKYARC1 bundle+assets archives accurately', () => {
+    const archive = createBundleArchive([
+      { path: 'index.android.bundle', data: Buffer.from('console.log("app");') },
+      { path: 'drawable-mdpi/logo.png', data: Buffer.from([137, 80, 78, 71]) },
+    ]);
+    const extracted = extractBundleArchive(archive);
+    assert.equal(extracted.length, 2);
+    assert.equal(extracted[0].path, 'index.android.bundle');
+    assert.equal(extracted[1].path, 'drawable-mdpi/logo.png');
+    assert.deepEqual(extracted[1].data, Buffer.from([137, 80, 78, 71]));
   });
 });

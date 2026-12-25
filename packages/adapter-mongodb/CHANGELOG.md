@@ -1,5 +1,13 @@
 # @skybundle/adapter-mongodb
 
+## 0.2.2
+
+### Patch Changes
+
+- Updated dependencies
+  - @skybundle/core@0.6.0
+  - @skybundle/server-core@0.5.1
+
 ## 0.2.1
 
 ### Patch Changes
